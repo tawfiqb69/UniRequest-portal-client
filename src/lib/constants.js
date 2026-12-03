@@ -17,3 +17,14 @@ export const DB_NAME = "unirequest-portal";
 // Profile photo rules (the server checks again)
 export const PHOTO_MAX_SIZE = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png"];
+
+// Request form rules (same numbers as the server; the server is the real check)
+export const REQUEST_RULES = {
+  TITLE_MIN: 5,
+  TITLE_MAX: 150,
+  DESCRIPTION_MIN: 20,
+  DESCRIPTION_MAX: 2000,
+  MAX_FILES: 3,
+  MAX_FILE_SIZE: 5 * 1024 * 1024,
+  FILE_TYPES: ["application/pdf", "image/jpeg", "image/png"],
+};

@@ -7,6 +7,8 @@ import {
 import SectionHeading from "@/components/home/section-heading";
 import { buttonVariants } from "@/components/ui/button";
 
+
+
 export const metadata = { title: "How It Works | UniRequest" };
 
 // The journey of a request (matches the real status rules of the system)
@@ -88,8 +90,8 @@ const ROLES = [
     ],
   },
 ];
-
 export default function AboutPage() {
+
   return (
     <main>
       {/* Page title */}
