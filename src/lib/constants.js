@@ -28,3 +28,18 @@ export const REQUEST_RULES = {
   MAX_FILE_SIZE: 5 * 1024 * 1024,
   FILE_TYPES: ["application/pdf", "image/jpeg", "image/png"],
 };
+
+// Status names shown to users (the saved value is the key)
+export const REQUEST_STATUS_LABELS = {
+  submitted: "Submitted",
+  "under-review": "Under Review",
+  approved: "Approved",
+  rejected: "Rejected",
+};
+
+// Sort choices for request lists (same names the server accepts)
+export const REQUEST_SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "needed-by", label: "Needed-by date" },
+];
