@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Inbox, SearchX } from "lucide-react";
+import { toast } from "sonner";
 import { apiFetch } from "@/lib/api";
 import { REQUEST_STATUS } from "@/lib/constants";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,12 +23,17 @@ const formatDate = (value) => {
 
 // Pick the ONE valid action for a request (assignment rule).
 // The server still checks everything; this only chooses what to show.
-function QueueAction({ item }) {
-  // submitted -> Start Review (button is built in M4.3; disabled for now)
+function QueueAction({ item, onStart, startingId }) {
+  // submitted -> Start Review
   if (item.status === REQUEST_STATUS.SUBMITTED) {
+    const isStarting = startingId === item._id;
     return (
-      <Button size="sm" disabled>
-        Start Review
+      <Button
+        size="sm"
+        disabled={startingId !== null}
+        onClick={() => onStart(item)}
+      >
+        {isStarting ? "Starting..." : "Start Review"}
       </Button>
     );
   }
@@ -62,6 +67,10 @@ export default function QueueView() {
   // The result is saved together with the query it belongs to.
   // If the saved query differs from the current one, we are still loading.
   const [result, setResult] = useState({ query: null, items: [], error: "" });
+  // Changing this number loads the list again (used after Start Review).
+  const [reloadKey, setReloadKey] = useState(0);
+  // The id of the request being started (null = none).
+  const [startingId, setStartingId] = useState(null);
 
   // Load the active categories for the filter dropdown (public route).
   useEffect(() => {
@@ -78,7 +87,7 @@ export default function QueueView() {
     };
   }, []);
 
-  // Load the queue from the server every time the URL query changes.
+  // Load the queue from the server when the URL query changes or after a reload.
   useEffect(() => {
     let ignore = false;
     apiFetch(`/api/reviewer/requests${query ? `?${query}` : ""}`)
@@ -93,7 +102,23 @@ export default function QueueView() {
     return () => {
       ignore = true;
     };
-  }, [query]);
+  }, [query, reloadKey]);
+
+  // Start the review. The server decides; we only show the result.
+  const handleStart = async (item) => {
+    setStartingId(item._id);
+    try {
+      await apiFetch(`/api/reviewer/requests/${item._id}/start`, { method: "PATCH" });
+      toast.success(`Review started for ${item.requestNo}`);
+    } catch (error) {
+      // For example 409: another reviewer was faster.
+      toast.error(error.message || "Could not start the review.");
+    } finally {
+      setStartingId(null);
+      // Load the list again so the row shows the real status.
+      setReloadKey((number) => number + 1);
+    }
+  };
 
   const loading = result.query !== query;
   const { items, error } = result;
@@ -101,65 +126,69 @@ export default function QueueView() {
   const clearFilters = () => router.replace(pathname);
 
   return (
-    <div className="space-y-6">
-      <RequestFilters categories={categories} />
+    <div>
+      <RequestFilters
+        categories={categories}
+        searchLabel="Search by request no., title or student name"
+      />
 
       {/* Loading skeleton */}
       {loading && (
-        <div className="space-y-3" aria-busy="true">
+        <div className="space-y-3" aria-busy="true" aria-label="Loading requests">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-14 animate-pulse rounded-lg bg-muted" />
+            <div key={n} className="h-16 animate-pulse rounded-xl bg-muted" />
           ))}
         </div>
       )}
 
       {/* Error box */}
       {!loading && error && (
-        <div className="rounded-xl border bg-card p-6 text-center shadow-card">
-          <p className="text-sm text-destructive">{error}</p>
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
+          <p className="text-destructive">{error}</p>
           {hasFilters && (
-            <Button variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
+            <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
               Clear filters
             </Button>
           )}
         </div>
       )}
 
-      {/* Empty states */}
+      {/* Empty states (EmptyState takes the button as children) */}
       {!loading && !error && items.length === 0 && (
         <EmptyState
-          icon={hasFilters ? SearchX : Inbox}
           title={hasFilters ? "No requests match your filters" : "No requests to review yet"}
           description={
             hasFilters
               ? "Try a different search or clear the filters."
               : "New student requests will appear here."
           }
-          action={
-            hasFilters ? (
-              <Button variant="outline" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            ) : null
-          }
-        />
+        >
+          {hasFilters && (
+            <Button variant="outline" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </EmptyState>
       )}
 
-      {/* Desktop table */}
       {!loading && !error && items.length > 0 && (
         <>
+          {/* Desktop table */}
           <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-card md:block">
             <table className="w-full text-left text-sm">
+              <caption className="sr-only">Review queue</caption>
               <thead className="border-b bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Request No.</th>
-                  <th className="px-4 py-3 font-medium">Student</th>
-                  <th className="px-4 py-3 font-medium">Category</th>
-                  <th className="px-4 py-3 font-medium">Title</th>
-                  <th className="px-4 py-3 font-medium">Needed By</th>
-                  <th className="px-4 py-3 font-medium">Submitted</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Action</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Request no.</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Student</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Category</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Title</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Needed by</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Submitted</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    <span className="sr-only">Action</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -171,7 +200,7 @@ export default function QueueView() {
                       <p className="text-xs text-muted-foreground">{item.studentId}</p>
                     </td>
                     <td className="px-4 py-3">{item.categoryName}</td>
-                    <td className="max-w-[220px] truncate px-4 py-3" title={item.title}>
+                    <td className="max-w-55 truncate px-4 py-3" title={item.title}>
                       {item.title}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">{formatDate(item.neededBy)}</td>
@@ -179,8 +208,8 @@ export default function QueueView() {
                     <td className="px-4 py-3">
                       <StatusBadge status={item.status} />
                     </td>
-                    <td className="px-4 py-3">
-                      <QueueAction item={item} />
+                    <td className="px-4 py-3 text-right">
+                      <QueueAction item={item} onStart={handleStart} startingId={startingId} />
                     </td>
                   </tr>
                 ))}
@@ -189,14 +218,14 @@ export default function QueueView() {
           </div>
 
           {/* Mobile cards */}
-          <div className="space-y-3 md:hidden">
+          <ul className="space-y-3 md:hidden">
             {items.map((item) => (
-              <div key={item._id} className="rounded-xl border bg-card p-4 shadow-card">
+              <li key={item._id} className="rounded-xl border bg-card p-4 shadow-card">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="font-semibold">{item.requestNo}</p>
+                  <p className="font-medium">{item.requestNo}</p>
                   <StatusBadge status={item.status} />
                 </div>
-                <p className="mt-2 text-sm font-medium">{item.title}</p>
+                <p className="mt-2 font-medium">{item.title}</p>
                 <p className="text-sm text-muted-foreground">{item.categoryName}</p>
                 <p className="mt-2 text-sm">
                   {item.studentName}
@@ -206,11 +235,11 @@ export default function QueueView() {
                   Needed by {formatDate(item.neededBy)} · Submitted {formatDate(item.createdAt)}
                 </p>
                 <div className="mt-3">
-                  <QueueAction item={item} />
+                  <QueueAction item={item} onStart={handleStart} startingId={startingId} />
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </>
       )}
     </div>
