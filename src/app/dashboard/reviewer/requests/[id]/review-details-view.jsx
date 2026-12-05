@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import AttachmentList from "@/components/attachment-list";
 import HistoryTimeline from "@/components/history-timeline";
 import StatusBadge from "@/components/status-badge";
+import ReviewForm from "@/components/review-form";
 import { apiFetch } from "@/lib/api";
 import { REQUEST_STATUS } from "@/lib/constants";
 
@@ -31,6 +32,8 @@ function Detail({ label, children }) {
 export default function ReviewDetailsView({ id }) {
   // The result is saved together with the id it belongs to ("loading" = ids differ)
   const [result, setResult] = useState({ id: null, request: null, history: [], historyFailed: false, error: "" });
+    // Changing this number loads the request again (used after a decision).
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let ignore = false;
@@ -58,7 +61,7 @@ export default function ReviewDetailsView({ id }) {
     return () => {
       ignore = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   const loading = result.id !== id;
   const { request, history, historyFailed, error } = result;
@@ -143,12 +146,12 @@ export default function ReviewDetailsView({ id }) {
         </p>
       )}
 
-      {/* M4.5: the remark form (Approve / Reject) will replace this note */}
       {canReview && (
-        <section className="mb-6 rounded-xl border bg-card p-5 shadow-card sm:p-6" aria-labelledby="review-heading">
-          <h2 id="review-heading" className="text-lg font-semibold">Your decision</h2>
-          <p className="mt-2 text-sm text-muted-foreground">The review form will appear here.</p>
-        </section>
+        <ReviewForm
+          requestId={request._id}
+          requestNo={request.requestNo}
+          onDecided={() => setReloadKey((number) => number + 1)}
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
