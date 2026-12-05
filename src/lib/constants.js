@@ -51,3 +51,6 @@ export const REQUEST_STATUS = {
   APPROVED: "approved",
   REJECTED: "rejected",
 };
+
+// Minimum length of the reviewer remark (same rule as the server).
+export const REMARK_MIN_LENGTH = 10;
