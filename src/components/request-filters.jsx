@@ -13,7 +13,10 @@ const selectClass =
 
 // The URL is the single source of truth: ?search=&status=&category=&from=&to=&sort=
 // Changing a filter changes the URL, and the page loads the list again from the server.
-export default function RequestFilters({ categories = [] }) {
+export default function RequestFilters({
+  categories = [],
+  searchLabel = "Search by request no. or title",
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -59,8 +62,8 @@ export default function RequestFilters({ categories = [] }) {
             aria-hidden="true"
           />
           <Input
-            aria-label="Search by request number or title"
-            placeholder="Search by request no. or title"
+            aria-label={searchLabel}
+            placeholder={searchLabel}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
