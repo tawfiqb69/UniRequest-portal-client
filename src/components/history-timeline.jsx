@@ -28,7 +28,7 @@ export default function HistoryTimeline({ items = [] }) {
       {items.map((item) => (
         <li key={item._id} className="relative pb-6 pl-6 last:pb-0">
           <span
-            className={`absolute -left-[5px] top-1.5 size-2.5 rounded-full bg-current ring-4 ring-background ${
+            className={`absolute -left-1.25 top-1.5 size-2.5 rounded-full bg-current ring-4 ring-background ${
               DOT_STYLES[item.toStatus] || "text-muted-foreground"
             }`}
             aria-hidden="true"
