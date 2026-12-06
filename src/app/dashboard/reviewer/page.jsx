@@ -1,5 +1,13 @@
-const ReviewerDashboardPage = () => {
-  return <h1 className="text-2xl font-semibold">Reviewer Dashboard (placeholder)</h1>;
-};
+import PageHeader from "@/components/page-header";
+import ReviewerOverviewView from "./overview-view";
 
-export default ReviewerDashboardPage;
+export const metadata = { title: "Reviewer Dashboard | UniRequest" };
+
+export default function ReviewerDashboardPage() {
+  return (
+    <div>
+      <PageHeader title="Overview" description="A quick look at the review work." />
+      <ReviewerOverviewView />
+    </div>
+  );
+}
