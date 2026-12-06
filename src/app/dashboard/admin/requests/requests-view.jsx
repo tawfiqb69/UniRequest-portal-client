@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { apiFetch } from "@/lib/api";
+import { Button, buttonVariants } from "@/components/ui/button";
+import StatusBadge from "@/components/status-badge";
+import EmptyState from "@/components/empty-state";
+import RequestFilters from "@/components/request-filters";
+
+// Show a date as 05 Dec 2026. Empty values show a dash.
+const formatDate = (value) => {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+export default function RequestsView() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const query = searchParams.toString();
+
+  const [categories, setCategories] = useState([]);
+  // The result is saved together with the query it belongs to.
+  // If the saved query differs from the current one, we are still loading.
+  const [result, setResult] = useState({ query: null, items: [], error: "" });
+
+  // Load the active categories for the filter dropdown (public route).
+  useEffect(() => {
+    let ignore = false;
+    apiFetch("/api/categories")
+      .then((body) => {
+        if (!ignore) setCategories(body.data || []);
+      })
+      .catch(() => {
+        if (!ignore) setCategories([]);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  // Load the list from the server when the URL query changes.
+  useEffect(() => {
+    let ignore = false;
+    apiFetch(`/api/admin/requests${query ? `?${query}` : ""}`)
+      .then((body) => {
+        if (!ignore) setResult({ query, items: body.data || [], error: "" });
+      })
+      .catch((error) => {
+        if (!ignore) {
+          setResult({ query, items: [], error: error.message || "Could not load requests." });
+        }
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [query]);
+
+  const loading = result.query !== query;
+  const { items, error } = result;
+  const hasFilters = query.length > 0;
+  const clearFilters = () => router.replace(pathname);
+
+  return (
+    <div>
+      <RequestFilters
+        categories={categories}
+        searchLabel="Search by request no., title or student name"
+      />
+
+      {/* Loading skeleton */}
+      {loading && (
+        <div className="space-y-3" aria-busy="true" aria-label="Loading requests">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="h-16 animate-pulse rounded-xl bg-muted" />
+          ))}
+        </div>
+      )}
+
+      {/* Error box */}
+      {!loading && error && (
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
+          <p className="text-destructive">{error}</p>
+          {hasFilters && (
+            <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Empty states (EmptyState takes the button as children) */}
+      {!loading && !error && items.length === 0 && (
+        <EmptyState
+          title={hasFilters ? "No requests match your filters" : "No requests yet"}
+          description={
+            hasFilters
+              ? "Try a different search or clear the filters."
+              : "Requests will appear here after students submit them."
+          }
+        >
+          {hasFilters && (
+            <Button variant="outline" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </EmptyState>
+      )}
+
+      {!loading && !error && items.length > 0 && (
+        <>
+          {/* Desktop table */}
+          <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-card md:block">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">All requests</caption>
+              <thead className="border-b bg-muted/50 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">Request no.</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Student</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Category</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Reviewer</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Submitted</th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {items.map((item) => (
+                  <tr key={item._id}>
+                    <td className="px-4 py-3">
+                      <p className="whitespace-nowrap font-medium">{item.requestNo}</p>
+                      <p className="max-w-55 truncate text-xs text-muted-foreground" title={item.title}>
+                        {item.title}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium">{item.studentName}</p>
+                      <p className="text-xs text-muted-foreground">{item.studentId}</p>
+                    </td>
+                    <td className="px-4 py-3">{item.categoryName}</td>
+                    <td className="px-4 py-3">{item.reviewerName || "Not assigned"}</td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={item.status} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">{formatDate(item.createdAt)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/dashboard/admin/requests/${item._id}`}
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile cards */}
+          <ul className="space-y-3 md:hidden">
+            {items.map((item) => (
+              <li key={item._id} className="rounded-xl border bg-card p-4 shadow-card">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-medium">{item.requestNo}</p>
+                  <StatusBadge status={item.status} />
+                </div>
+                <p className="mt-2 font-medium">{item.title}</p>
+                <p className="text-sm text-muted-foreground">{item.categoryName}</p>
+                <p className="mt-2 text-sm">
+                  {item.studentName}
+                  <span className="text-muted-foreground"> · {item.studentId}</span>
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Reviewer: {item.reviewerName || "Not assigned"} · Submitted {formatDate(item.createdAt)}
+                </p>
+                <div className="mt-3">
+                  <Link
+                    href={`/dashboard/admin/requests/${item._id}`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    View
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

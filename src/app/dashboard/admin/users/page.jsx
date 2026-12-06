@@ -122,7 +122,7 @@ export default function AdminUsersPage() {
         />
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-190 text-left text-sm">
             <thead className="border-b bg-muted/50 text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">User</th>
