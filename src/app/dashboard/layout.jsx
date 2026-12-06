@@ -1,17 +1,10 @@
-import TempDashboardHeader from "@/components/temp-dashboard-header";
 import { requireSession } from "@/lib/session";
+import DashboardShell from "@/components/dashboard/dashboard-shell";
 
-// TEMPORARY dashboard layout (replaced in step M5.4).
-// Every page inside /dashboard needs a logged-in user.
+// Every dashboard page needs a logged-in user. The role layouts below this one check the exact role.
 const DashboardLayout = async ({ children }) => {
-  await requireSession();
-
-  return (
-    <div className="min-h-screen">
-      <TempDashboardHeader />
-      <main className="p-6">{children}</main>
-    </div>
-  );
+  const session = await requireSession();
+  return <DashboardShell role={session.user.role}>{children}</DashboardShell>;
 };
 
 export default DashboardLayout;
