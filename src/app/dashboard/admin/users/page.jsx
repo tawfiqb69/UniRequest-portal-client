@@ -9,6 +9,7 @@ import { ROLES } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/confirm-dialog";
 import EmptyState from "@/components/empty-state";
+import PageHeader from "@/components/page-header";
 
 const ROLE_LABELS = {
   [ROLES.STUDENT]: "Student",
@@ -96,12 +97,10 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Manage Users</h1>
-        <p className="text-sm text-muted-foreground">
-          See every user and change their role. You cannot change your own role.
-        </p>
-      </div>
+      <PageHeader
+        title="Manage Users"
+        description="See every user and change their role. You cannot change your own role."
+      />
 
       {loading ? (
         <div className="space-y-3">
