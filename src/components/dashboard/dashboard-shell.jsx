@@ -22,12 +22,16 @@ export default function DashboardShell({ role, children }) {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <div className="flex flex-1">
+    <div className="flex min-h-screen flex-1">
       <Sidebar role={role} open={menuOpen} onClose={closeMenu} />
 
       {/* Dark layer behind the drawer; a click on it closes the drawer */}
       {menuOpen && (
-        <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-hidden="true" onClick={closeMenu} />
+        <div
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          aria-hidden="true"
+          onClick={closeMenu}
+        />
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
