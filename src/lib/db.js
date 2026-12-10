@@ -1,14 +1,50 @@
 import { MongoClient } from "mongodb";
 import { DB_NAME } from "./constants";
 
-// Keep one connection on globalThis so hot reload does not open many connections
-const globalForMongo = globalThis;
+const uri = process.env.DB_URI;
+if (!uri) throw new Error("Missing DB_URI");
 
-if (!globalForMongo.__uniMongoClient) {
-  globalForMongo.__uniMongoClient = new MongoClient(process.env.DB_URI);
+// One shared place to keep the client between calls
+const g = globalThis;
+
+// Create the client once. maxIdleTimeMS closes idle connections early,
+// so a stale connection is not reused after a quiet period.
+export function getClient() {
+  if (!g.__uniMongoClient) {
+    g.__uniMongoClient = new MongoClient(uri, {
+      maxPoolSize: 5,
+      maxIdleTimeMS: 10000,
+    });
+  }
+  return g.__uniMongoClient;
 }
 
-export const client = globalForMongo.__uniMongoClient;
+// Throw away the current client so the next call creates a fresh one
+export function resetMongoClient() {
+  const old = g.__uniMongoClient;
+  g.__uniMongoClient = null;
+  if (old) old.close().catch(() => {});
+}
 
-// The database name comes from inside DB_URI
-export const db = client.db(DB_NAME);
+// Better Auth keeps this object forever. The proxy looks up the CURRENT
+// client on every use, so it never points at a dead connection.
+export const db = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      const real = getClient().db(DB_NAME);
+      const value = real[prop];
+      return typeof value === "function" ? value.bind(real) : value;
+    },
+  }
+);
+
+// True when an error means "the Mongo connection is dead"
+export const isMongoClosed = (err) => {
+  const text = `${err?.message || ""} ${err?.name || ""} ${err?.cause?.name || ""} ${err?.cause?.message || ""} ${err?.body?.code || ""}`;
+  return (
+    text.includes("Topology is closed") ||
+    text.includes("MongoTopologyClosedError") ||
+    text.includes("FAILED_TO_GET_SESSION")
+  );
+};
